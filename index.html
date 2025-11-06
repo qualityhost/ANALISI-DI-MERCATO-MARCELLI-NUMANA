@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="it" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisi Mercato Turistico - Marcelli di Numana</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Calm Harmony (Warm Neutrals) -->
+    <!-- Application Structure Plan: Ho progettato l'SPA come un dashboard di business intelligence a scorrimento verticale, suddiviso per temi logici (Flussi, Offerta, Domanda, Strategia) piuttosto che seguire la struttura di un report statico. La navigazione sticky permette all'investitore di saltare immediatamente alla sezione di interesse. Le interazioni (grafici e filtri per Tipologia) sono pensate per rispondere alle domande chiave dell'investitore (prezzi, occupazione) in modo dinamico, facilitando la sintesi dei dati. -->
+    <!-- Visualization & Content Choices: Flussi -> Bar (Stagionalità) & Doughnut (Origine) -> Chart.js -> Chiarire picchi e mercati. Offerta -> Bar (Mix) & Tabelle/Cards Dinamiche (Prezzi/Occupazione) -> JS -> Confrontare offerta e metriche per immobile (richiesta chiave). Domanda -> Radar (Motivazioni) & HorizontalBar (Canali) -> Chart.js -> Visualizzare i driver di scelta e i canali di vendita. Strategia -> Testo strutturato (Cards/Accordion) -> HTML/Tailwind -> Fornire analisi qualitative chiare. Nessun SVG/Mermaid usato. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; 
+            color: #1e293b; 
+        }
+        :root {
+            --bg-base: #f8fafc;
+            --text-dark: #1e293b;
+            --text-light: #475569;
+            --accent: #0369a1; 
+            --accent-light: #0ea5e9;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .kpi-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -4px rgba(0, 0, 0, 0.07);
+        }
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.375rem;
+            font-weight: 600;
+            color: var(--text-light);
+            transition: color 0.2s, background-color 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: var(--accent);
+            background-color: #f0f9ff; 
+        }
+        .section-title {
+            font-size: 2.25rem;
+            line-height: 2.5rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 0.5rem;
+        }
+        .section-subtitle {
+            font-size: 1.125rem;
+            line-height: 1.75rem;
+            color: var(--text-light);
+            margin-bottom: 2rem;
+        }
+        .tab-button {
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            border-radius: 0.375rem;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .tab-button.active {
+            background-color: var(--card-bg);
+            color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+        }
+        .tab-button:not(.active) {
+            background-color: #f1f5f9;
+            color: var(--text-light);
+        }
+        .step-card {
+            background-color: var(--card-bg);
+            border-left: 4px solid var(--accent);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <header class="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md shadow-sm border-b border-slate-200">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex-shrink-0 flex items-center">
+                    <span class="text-2xl font-bold text-sky-700">InvestMarcelli</span>
+                </div>
+                <div class="hidden md:flex md:space-x-2 lg:space-x-4">
+                    <a href="#dashboard" class="nav-link active">Dashboard</a>
+                    <a href="#flussi" class="nav-link">Flussi</a>
+                    <a href="#offerta" class="nav-link">Offerta</a>
+                    <a href="#domanda" class="nav-link">Domanda</a>
+                    <a href="#opportunita" class="nav-link">Opportunità</a>
+                    <a href="#strategia" class="nav-link">Strategia</a>
+                    <a href="#piano" class="nav-link">Piano d'Azione</a>
+                </div>
+                <div class="md:hidden">
+                    <select id="mobile-nav" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                        <option value="#dashboard">Dashboard</option>
+                        <option value="#flussi">Flussi</option>
+                        <option value="#offerta">Offerta</option>
+                        <option value="#domanda">Domanda</option>
+                        <option value="#opportunita">Opportunità</option>
+                        <option value="#strategia">Strategia</option>
+                        <option value="#piano">Piano d'Azione</option>
+                    </select>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8 space-y-16 md:space-y-24">
+
+        <section id="dashboard" class="pt-16 -mt-16">
+            <h1 class="section-title">Analisi di Mercato: Investire a Marcelli di Numana</h1>
+            <p class="section-subtitle">Un dashboard interattivo per investitori immobiliari focalizzato sulle opportunità degli affitti brevi turistici (dati stimati 2024/2025).</p>
+            <p class="mb-8 max-w-3xl text-slate-600">
+                Questa applicazione sintetizza i dati chiave del mercato turistico di Marcelli, una delle località principali della Riviera del Conero. L'obiettivo è fornire una visione chiara e strategica per un investitore che valuta l'ingresso nel mercato tramite acquisto, gestione o sub-affitto. La navigazione permette di esplorare le diverse sfaccettature del mercato, dai flussi turistici all'analisi della concorrenza, fino a un piano d'azione operativo.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="kpi-card">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Stagionalità</h3>
+                    <p class="text-3xl font-bold text-sky-700">Molto Alta</p>
+                    <p class="text-slate-600 mt-1">Picco concentrato in 8-10 settimane (Luglio-Agosto).</p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Target Chiave</h3>
+                    <p class="text-3xl font-bold text-slate-800">Famiglie Italiane</p>
+                    <p class="text-slate-600 mt-1">Ricercano comodità, spazio e vicinanza alla spiaggia.</p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Immobile Focus</h3>
+                    <p class="text-3xl font-bold text-slate-800">Trilocale</p>
+                    <p class="text-slate-600 mt-1">Miglior equilibrio tra costo, occupazione e ADR (4-6 posti).</p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">ADR Stimato (Picco)</h3>
+                    <p class="text-3xl font-bold text-slate-800">€180 - €250</p>
+                    <p class="text-slate-600 mt-1">Per immobile "Trilocale" ristrutturato e ben posizionato.</p>
+                </div>
+            </div>
+        </section>
+        
+        <div class="border-t border-slate-200"></div>
+
+        <section id="flussi" class="pt-16 -mt-16">
+            <h2 class="section-title">Flussi Turistici e Stagionalità</h2>
+            <p class="section-subtitle">Analisi degli arrivi, delle presenze e della loro distribuzione durante l'anno.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                Comprendere *chi* arriva e *quando* arriva è il primo passo per una strategia di investimento efficace. Il mercato di Numana (inclusa Marcelli) è caratterizzato da una forte dipendenza dal mercato italiano e da una stagionalità estrema, che rappresenta sia la sfida principale (bassa stagione) sia l'opportunità principale (massimizzazione ricavi in alta stagione).
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4 text-center">Stagionalità (Presenze Stimate)</h3>
+                    <div class="chart-container">
+                        <canvas id="seasonalityChart"></canvas>
+                    </div>
+                    <p class="text-center mt-4 text-sm text-slate-600">Il grafico mostra una forte concentrazione delle presenze nei mesi di Luglio e Agosto, con Giugno e Settembre come mesi di "spalla" e una quasi totale assenza di domanda turistica da Ottobre ad Aprile.</p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4 text-center">Provenienza Principale (Stima)</h3>
+                    <div class="chart-container">
+                        <canvas id="originChart"></canvas>
+                    </div>
+                    <p class="text-center mt-4 text-sm text-slate-600">Il mercato è dominato dai turisti italiani, principalmente da Lombardia, Emilia-Romagna e Lazio. Gli stranieri (Germania, Paesi Bassi) sono in crescita ma rappresentano ancora una quota minoritaria.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="border-t border-slate-200"></div>
+
+        <section id="offerta" class="pt-16 -mt-16">
+            <h2 class="section-title">Analisi dell'Offerta Ricettiva</h2>
+            <p class="section-subtitle">Come si compone il panorama dei competitor e quali sono le metriche chiave per tipologia.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                L'offerta a Marcelli è molto frammentata, con una netta prevalenza di strutture extra-alberghiere (case vacanza e B&B) rispetto agli hotel. Questo crea un ambiente competitivo sui prezzi, ma anche grandi opportunità per chi offre immobili di qualità superiore, ben gestiti e con servizi differenzianti.
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4 text-center">Mix Offerta Ricettiva (Stima)</h3>
+                    <div class="chart-container">
+                        <canvas id="supplyMixChart"></canvas>
+                    </div>
+                    <p class="text-center mt-4 text-sm text-slate-600">Le case vacanza e gli appartamenti in affitto breve dominano il mercato, seguiti da B&B e campeggi. L'offerta alberghiera tradizionale è meno sviluppata, specialmente a Marcelli rispetto al centro storico di Numana.</p>
+                </div>
+                <div class="kpi-card space-y-4">
+                    <h3 class="text-xl font-bold text-center">SWOT Competitor (Extra-Alberghiero)</h3>
+                    <div>
+                        <h4 class="font-bold text-green-600">Punti di Forza</h4>
+                        <ul class="list-disc list-inside text-slate-600 text-sm">
+                            <li>Capillarità sul territorio e vicinanza alle spiagge.</li>
+                            <li>Offerta adatta a famiglie (spazi, cucina).</li>
+                            <li>Brand "Conero" molto forte e riconosciuto.</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-red-600">Punti di Debolezza</h4>
+                        <ul class="list-disc list-inside text-slate-600 text-sm">
+                            <li>Molti immobili datati (arredi anni '70/'80).</li>
+                            <li>Mancanza di servizi base (A/C, Wi-Fi performante, parcheggio).</li>
+                            <li>Gestione spesso "amatoriale" e poco digitalizzata.</li>
+                            <li>Fortissima stagionalità e difficoltà a riempire la bassa stagione.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div>
+                <h3 class="text-2xl font-bold text-center mb-4">Metriche per Tipologia Immobile</h3>
+                <div class="flex justify-center space-x-4 mb-8 p-2 bg-slate-100 rounded-lg max-w-md mx-auto">
+                    <button id="btn-prezzi" class="tab-button active">Prezzi Medi (Picco)</button>
+                    <button id="btn-occupazione" class="tab-button">Occupazione (Picco)</button>
+                </div>
+                
+                <div id="metricsContent" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                </div>
+            </div>
+        </section>
+
+        <div class="border-t border-slate-200"></div>
+
+        <section id="domanda" class="pt-16 -mt-16">
+            <h2 class="section-title">Domanda e Trend di Mercato</h2>
+            <p class="section-subtitle">Cosa cercano i turisti, come prenotano e quali tendenze stanno emergendo.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                Intercettare la domanda significa capire le motivazioni profonde del viaggio. A Marcelli, la motivazione "Mare" è predominante, ma si combina sempre più con la ricerca di natura (Parco del Conero) ed esperienze. Le OTA sono i canali dominanti, ma la reputazione online (recensioni) è fondamentale per emergere.
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4 text-center">Motivazioni Principali del Turista</h3>
+                    <div class="chart-container">
+                        <canvas id="motivationChart"></canvas>
+                    </div>
+                    <p class="text-center mt-4 text-sm text-slate-600">Il relax e la vita da spiaggia sono i driver principali, seguiti dalla scoperta della natura (trekking, e-bike sul Conero) e dalla cultura/enogastronomia (visita ai borghi, cantine).</p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4 text-center">Canali di Prenotazione (Stima)</h3>
+                    <div class="chart-container">
+                        <canvas id="channelChart"></canvas>
+                    </div>
+                    <p class="text-center mt-4 text-sm text-slate-600">Booking.com e Airbnb gestiscono la maggior parte delle prenotazioni. Le agenzie locali mantengono una quota per gli affitti settimanali tradizionali. I siti diretti sono usati principalmente da clienti fidelizzati.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4">Analisi Recensioni Medie</h3>
+                    <h4 class="font-semibold text-green-600">Punti Apprezzati</h4>
+                    <ul class="list-disc list-inside text-slate-600 text-sm mb-4">
+                        <li>Vicinanza alla spiaggia e ai servizi (Marcelli).</li>
+                        <li>Panorama e bellezza del Conero.</li>
+                        <li>Pulizia (quando gestita professionalmente).</li>
+                        <li>Ospitalità e accoglienza.</li>
+                    </ul>
+                    <h4 class="font-semibold text-red-600">Criticità Comuni</h4>
+                    <ul class="list-disc list-inside text-slate-600 text-sm">
+                        <li>Parcheggio: il problema n.1 in assoluto.</li>
+                        <li>Immobili datati, arredi vecchi, bagni non ristrutturati.</li>
+                        <li>Mancanza di aria condizionata.</li>
+                        <li>Wi-Fi lento o assente.</li>
+                        <li>Rumorosità in alta stagione (zona centrale Marcelli).</li>
+                    </ul>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-4">Trend Emergenti</h3>
+                    <ul class="list-disc list-inside text-slate-600 space-y-2">
+                        <li><strong class="text-slate-800">Turismo Esperienziale:</strong> Richiesta di e-bike tour, gite in barca privata, corsi di cucina, degustazioni. L'alloggio diventa il "punto base" per le esperienze.</li>
+                        <li><strong class="text-slate-800">Crescita "Shoulder Season":</strong> Maggio, Giugno e Settembre sono sempre più richiesti, specialmente da coppie e stranieri, per evitare la folla e i prezzi di picco.</li>
+                        <li><strong class="text-slate-800">Remote Working:</strong> Potenziale (ancora poco sfruttato) per affitti mensili in bassa stagione (Ott-Apr) a remote worker che cercano qualità della vita e natura.</li>
+                        <li><strong class="text-slate-800">Richiesta di Qualità:</strong> Il turista è disposto a spendere di più per immobili ristrutturati, con design moderno, A/C, Wi-Fi veloce e parcheggio privato.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <div class="border-t border-slate-200"></div>
+
+        <section id="opportunita" class="pt-16 -mt-16">
+            <h2 class="section-title">Calendario Opportunità 2026</h2>
+            <p class="section-subtitle">Identificazione delle date chiave per massimizzare l'occupazione e le tariffe.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                Una gestione attenta del calendario e dei prezzi dinamici è cruciale in un mercato così stagionale. Oltre al picco estivo, i ponti primaverili e le festività straniere (come la Pentecoste tedesca) rappresentano le migliori occasioni per estendere la stagione e aumentare la redditività.
+            </p>
+            <div class="space-y-6">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold text-sky-700">Ponti e Festività (Primavera 2026)</h3>
+                    <ul class="list-disc list-inside text-slate-600 mt-2">
+                        <li><strong class="text-slate-800">Pasqua (5 Aprile 2026):</strong> Weekend lungo, prima vera apertura della stagione. Target: coppie e famiglie (soggiorni 2-3 notti).</li>
+                        <li><strong class="text-slate-800">Ponte 25 Aprile (Sabato):</strong> Opportunità limitata (solo weekend).</li>
+                        <li><strong class="text-slate-800">Ponte 1 Maggio (Venerdì):</strong> GRANDE OPPORTUNITÀ. Weekend lungo da 3 notti (Ven-Dom). Target: italiano.</li>
+                        <li><strong class="text-slate-800">Pentecoste (Pfingsten - Germania):</strong> Fine Maggio / Inizio Giugno. Target: turisti tedeschi, soggiorni settimanali.</li>
+                        <li><strong class="text-slate-800">Ponte 2 Giugno (Martedì):</strong> GRANDE OPPORTUNITÀ. Possibilità di "ponte" da 4 notti (Sab-Mar).</li>
+                    </ul>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold text-red-700">Alta e Altissima Stagione (Estate 2026)</h3>
+                    <ul class="list-disc list-inside text-slate-600 mt-2">
+                        <li><strong class="text-slate-800">Alta Stagione:</strong> Da circa 20 Luglio a 23 Agosto.</li>
+                        <li><strong class="text-slate-800">Altissima Stagione (Ferragosto):</strong> Settimana del 15 Agosto (Sabato). Tariffe al massimo assoluto, occupazione 100%.</li>
+                        <li><strong class="text-slate-800">Eventi Locali:</strong> Notte Bianca, Feste patronali, sagre locali (attrattori secondari).</li>
+                    </ul>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold text-blue-700">Bassa Stagione e Nicchie</h3>
+                    <ul class="list-disc list-inside text-slate-600 mt-2">
+                        <li><strong class="text-slate-800">"Shoulder Season" (Settembre):</strong> Mese profittevole, clima ottimo, prezzi leggermente più bassi. Target: coppie, stranieri.</li>
+                        <li><strong class="text-slate-800">Eventi Sportivi:</strong> Es. "Conero Running" (Aprile) - attira sportivi e famiglie per il weekend.</li>
+                        <li><strong class="text-slate-800">Smart Working (Ottobre - Marzo):</strong> Opportunità da costruire con tariffe mensili flat (all-inclusive) per professionisti. Richiede Wi-Fi fibra e postazione lavoro.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+        
+        <div class="border-t border-slate-200"></div>
+
+        <section id="strategia" class="pt-16 -mt-16">
+            <h2 class="section-title">Analisi Strategica per l'Investitore</h2>
+            <p class="section-subtitle">Come entrare nel mercato, quale target colpire e come differenziarsi per massimizzare il ROI.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                Sulla base dei dati analizzati, emergono chiare linee guida per un investimento profittevole. L'ingresso nel mercato non dovrebbe puntare sulla competizione di prezzo, ma su un posizionamento "premium" che intercetti la domanda di alta qualità, attualmente poco soddisfatta.
+            </p>
+            
+            <div class="space-y-6">
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-3">Strategia d'Ingresso Consigliata</h3>
+                    <p class="text-slate-600">
+                        La strategia più solida è il <strong class="text-slate-900">Buy-to-Rent (Acquisto per mettere a reddito)</strong> o la <strong class="text-slate-900">Gestione specializzata (Property Management)</strong> di immobili per conto terzi.
+                        Il *Buy-to-Rent* offre la maggiore rivalutazione a lungo termine, ma richiede capitale.
+                        Il *Property Management* permette un ingresso con capitale ridotto, sfruttando la debolezza dei competitor (gestione amatoriale).
+                        La *Sublocazione (Rental Arbitrage)* è sconsigliata a causa degli alti canoni di locazione estivi che erodono i margini.
+                    </p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-3">Target più Profittevole</h3>
+                    <p class="text-slate-600">
+                        <strong class="text-sky-700">1. Famiglie Italiane (Fascia Medio-Alta):</strong> Target principale in alta stagione (Lug-Ago). Cercano 4-6 posti letto, comfort, parcheggio e servizi. Sono disposte a pagare un premio per immobili ristrutturati e ben posizionati.
+                        <br><br>
+                        <strong class="text-sky-700">2. Coppie Straniere (Nord Europa):</strong> Target chiave per la "shoulder season" (Mag-Giu, Set). Cercano esperienze, natura, design e comfort. Meno sensibili al prezzo, più attenti alla qualità e alle recensioni.
+                    </p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-3">Tipi di Immobili più Interessanti</h3>
+                    <p class="text-slate-600">
+                        Il "sweet spot" del mercato è il <strong class="text-slate-900">Trilocale (4-6 posti letto)</strong>.
+                        Offre la flessibilità per ospitare sia famiglie (target primario) sia gruppi di coppie. I bilocali sono in competizione con B&B e hotel, mentre quadrilocali e ville sono più difficili da riempire e hanno costi di gestione superiori.
+                        <br><br>
+                        <strong class="text-red-600">Must-Have Assoluti:</strong> Posto auto/Garage, Aria Condizionata, Wi-Fi Fibra, Balcone/Spazio esterno, Arredo moderno e funzionale.
+                    </p>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-3">Punti Differenzianti per Emergere</h3>
+                    <ul class="list-disc list-inside text-slate-600 space-y-2">
+                        <li><strong class="text-slate-800">Design & Comfort:</strong> Investire in un interior design moderno, "instagrammabile", e su comfort essenziali (materassi di qualità, doccia ampia).</li>
+                        <li><strong class="text-slate-800">Servizi "Hotel-Style":</strong> Self check-in 24/7, Welcome kit con prodotti locali, "Manuale della casa" digitale, concierge virtuale via WhatsApp.</li>
+                        <li><strong class="text-slate-800">Focus sul Parcheggio:</strong> Comunicare e garantire la presenza del parcheggio privato è un vantaggio competitivo enorme.</li>
+                        <li><strong class="text-slate-800">Partnership Esperienziali:</strong> Offrire convenzioni (reali e di qualità) per noleggio e-bike, tour in barca, degustazioni, ristoranti.</li>
+                    </ul>
+                </div>
+                <div class="kpi-card">
+                    <h3 class="text-xl font-bold mb-3">Migliori Canali di Acquisizione Clienti</h3>
+                    <ul class="list-disc list-inside text-slate-600 space-y-2">
+                        <li><strong class="text-slate-800">OTA (Booking/Airbnb):</strong> Indispensabili per partire. L'obiettivo è diventare "Superhost" / "Preferred Partner" con foto professionali e recensioni eccellenti per giustificare un prezzo premium.</li>
+                        <li><strong class="text-slate-800">Social Media (Instagram/Facebook):</strong> Utili per costruire un brand, mostrare le "esperienze" (non solo le stanze) e intercettare la domanda latente, spingendo le prenotazioni dirette.</li>
+                        <li><strong class="text-slate-800">Sito Web Diretto (con Booking Engine):</strong> Obiettivo a medio termine per disintermediare, fidelizzare i clienti e aumentare i margini (zero commissioni).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <div class="border-t border-slate-200"></div>
+
+        <section id="piano" class="pt-16 -mt-16">
+            <h2 class="section-title">Piano d'Azione per l'Investitore</h2>
+            <p class="section-subtitle">5 mosse chiave per entrare nel mercato di Marcelli e massimizzare la redditività.</p>
+            <p class="mb-12 max-w-3xl text-slate-600">
+                Questo è un piano operativo che riassume l'analisi strategica in azioni concrete. Il successo dipenderà dall'esecuzione di questi punti, con un focus maniacale sulla qualità del prodotto (l'immobile) e del servizio (l'esperienza dell'ospite).
+            </p>
+
+            <div class="space-y-8">
+                <div class="step-card">
+                    <h3 class="text-xl font-bold mb-2"><span class="text-sky-700">Mossa 1:</span> Targeting Immobile</h3>
+                    <p class="text-slate-600">Focalizzare la ricerca (per acquisto o gestione) esclusivamente su <strong class="text-slate-900">Trilocali</strong> situati a Marcelli (piani alti con ascensore o piano terra con giardino) o Numana (centro storico con vista). Il criterio non negoziabile è la <strong class="text-red-600">disponibilità di un posto auto o garage</strong> di proprietà o pertinenza.</p>
+                </div>
+                <div class="step-card">
+                    <h3 class="text-xl font-bold mb-2"><span class="text-sky-700">Mossa 2:</span> Ristrutturazione e Allestimento "Premium"</h3>
+                    <p class="text-slate-600">Prevedere un budget significativo per l'allestimento (se non per la ristrutturazione). L'immobile deve apparire <strong class="text-slate-900">moderno, luminoso e funzionale</strong>. Installare A/C in tutte le stanze (non solo in soggiorno) e la connessione Wi-Fi più veloce disponibile (Fibra). Assumere un fotografo professionista di interni.</p>
+                </div>
+                <div class="step-card">
+                    <h3 class="text-xl font-bold mb-2"><span class="text-sky-700">Mossa 3:</span> Creazione del Brand e "Prodotto"</h3>
+                    <p class="text-slate-600">Creare un brand (es. "Conero Design Stays", "Marcelli Home Experience"). Implementare da subito i servizi differenzianti: <strong class="text-slate-900">self check-in</strong> (tastierino o smart lock), manuale della casa digitale e interattivo (con consigli su ristoranti, spiagge, ecc.), e un piccolo <strong class="text-slate-900">kit di benvenuto</strong> (acqua, caffè, una bottiglia di Verdicchio).</p>
+                </div>
+                <div class="step-card">
+                    <h3 class="text-xl font-bold mb-2"><span class="text-sky-700">Mossa 4:</span> Strategia di Prezzo Dinamico</h3>
+                    <p class="text-slate-600">Non usare un listino prezzi statico. Adottare un <strong class="text-slate-900">Channel Manager</strong> e un software di <strong class="text-slate-900">Pricing Dinamico</strong> (es. PriceLabs, Wheelhouse) collegato alle OTA. Impostare tariffe base elevate (giustificate dalla qualità) e modularle in base a occupazione, eventi, ponti e anticipo di prenotazione.</p>
+                </div>
+                <div class="step-card">
+                    <h3 class="text-xl font-bold mb-2"><span class="text-sky-700">Mossa 5:</span> Focus Recensioni e Disintermediazione</h3>
+                    <p class="text-slate-600">Nei primi 6 mesi, l'obiettivo è <strong class="text-slate-900">massimizzare il numero di recensioni a 5 stelle</strong>, anche a costo di un piccolo sconto iniziale. Rispondere a tutte le recensioni. Inserire nell'immobile (con un QR code) e nelle comunicazioni post-soggiorno un incentivo per <strong class="text-slate-900">prenotare direttamente (sul proprio sito)</strong> l'anno successivo, fidelizzando il cliente.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="mt-24 border-t border-slate-200 bg-white">
+        <div class="max-w-7xl mx-auto py-8 px-4 text-center text-sm text-slate-500">
+            <p>&copy; 2025 Analisi di Mercato per Investitori Immobiliari. Dati stimati e generati a scopo di analisi.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            Chart.defaults.font.family = 'Inter, sans-serif';
+            Chart.defaults.color = '#475569';
+
+            const wrapText = (ctx, text, maxWidth) => {
+                if (typeof text !== 'string') {
+                    return text;
+                }
+                const words = text.split(' ');
+                let lines = [];
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    const word = words[i];
+                    const width = ctx.measureText(currentLine + ' ' + word).width;
+                    if (width < maxWidth || currentLine.length === 0) {
+                        currentLine += ' ' + word;
+                    } else {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    }
+                }
+                lines.push(currentLine);
+                return lines;
+            };
+            
+            const renderSeasonalityChart = () => {
+                const ctx = document.getElementById('seasonalityChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+                        datasets: [{
+                            label: 'Presenze Stimate (Indice)',
+                            data: [5, 4, 10, 25, 45, 75, 100, 98, 65, 20, 10, 8],
+                            backgroundColor: '#0ea5e9',
+                            borderColor: '#0369a1',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `Indice Presenze: ${context.parsed.y}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Indice (100 = Picco)' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const renderOriginChart = () => {
+                const ctx = document.getElementById('originChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Lombardia', 'Emilia-Romagna', 'Lazio', 'Altre Regioni IT', 'Germania', 'Paesi Bassi/Belgio', 'Altri EU'],
+                        datasets: [{
+                            label: 'Provenienza',
+                            data: [25, 20, 15, 20, 10, 5, 5],
+                            backgroundColor: ['#0369a1', '#0ea5e9', '#7dd3fc', '#f0f9ff', '#fbbf24', '#f59e0b', '#d97706'],
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { padding: 15 } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => ` ${context.label}: ${context.parsed}%`
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const renderSupplyMixChart = () => {
+                const ctx = document.getElementById('supplyMixChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Case Vacanza/Appartamenti', 'B&B/Affittacamere', 'Campeggi/Villaggi', 'Hotel'],
+                        datasets: [{
+                            label: 'Numero Strutture (Stima)',
+                            data: [60, 20, 12, 8],
+                            backgroundColor: ['#0ea5e9', '#7dd3fc', '#fbbf24', '#f59e0b'],
+                            borderWidth: 0,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Quota %' }
+                            },
+                            y: {
+                                grid: { display: false },
+                                ticks: {
+                                    autoSkip: false,
+                                    callback: function(value) {
+                                        return wrapText(this.ctx, this.getLabelForValue(value), 120); 
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const renderMotivationChart = () => {
+                const ctx = document.getElementById('motivationChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Mare & Relax', 'Natura & Sport', 'Cultura & Borghi', 'Enogastronomia', 'Eventi'],
+                        datasets: [{
+                            label: 'Importanza Motivazione',
+                            data: [10, 8, 7, 6, 4],
+                            backgroundColor: 'rgba(3, 105, 161, 0.2)',
+                            borderColor: '#0369a1',
+                            pointBackgroundColor: '#0369a1',
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: '#0369a1'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 10,
+                                ticks: { display: false, stepSize: 2 },
+                                pointLabels: {
+                                    font: { size: 13, weight: '600' }
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const renderChannelChart = () => {
+                const ctx = document.getElementById('channelChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Booking.com', 'Airbnb', 'Agenzie Locali', 'Sito Diretto', 'Altri (Vrbo, etc)'],
+                        datasets: [{
+                            label: 'Quota Prenotazioni',
+                            data: [45, 30, 10, 10, 5],
+                            backgroundColor: ['#0369a1', '#0ea5e9', '#7dd3fc', '#f59e0b', '#fbbf24'],
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Quota %' }
+                            },
+                            y: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const priceData = [
+                { title: 'Bilocale (2-4 pax)', value: '€120 - €180', note: 'Molto richiesto, ma alta competizione.' },
+                { title: 'Trilocale (4-6 pax)', value: '€180 - €250', note: 'Sweet spot. Target famiglia. Ottimo ADR.' },
+                { title: 'Quadrilocale (6+ pax)', value: '€250 - €350', note: 'Nichia di mercato. Più difficile da riempire.' },
+                { title: 'Villa (6+ pax)', value: '€400+', note: 'Poca offerta, richiesta per lusso o gruppi numerosi.' }
+            ];
+
+            const occupancyData = [
+                { title: 'Bilocale (2-4 pax)', value: '90-98%', note: 'Facile da riempire in picco. Min. stay 7 notti.' },
+                { title: 'Trilocale (4-6 pax)', value: '90-95%', note: 'Molto richiesto dalle famiglie. Prenotato con largo anticipo.' },
+                { title: 'Quadrilocale (6+ pax)', value: '85-90%', note: 'Occupazione leggermente inferiore, richiede più flessibilità.' },
+                { title: 'Villa (6+ pax)', value: '80-90%', note: 'Richiede clientela specifica. Spesso affitti 14 notti.' }
+            ];
+
+            const metricsContent = document.getElementById('metricsContent');
+            const btnPrezzi = document.getElementById('btn-prezzi');
+            const btnOccupazione = document.getElementById('btn-occupazione');
+
+            const updateMetricsContent = (type) => {
+                const data = (type === 'price') ? priceData : occupancyData;
+                metricsContent.innerHTML = data.map(item => `
+                    <div class="kpi-card text-center">
+                        <h4 class="text-lg font-bold text-slate-800">${item.title}</h4>
+                        <p class="text-3xl font-bold ${type === 'price' ? 'text-sky-700' : 'text-green-600'} my-2">${item.value}</p>
+                        <p class="text-sm text-slate-500">${item.note}</p>
+                    </div>
+                `).join('');
+            };
+
+            btnPrezzi.addEventListener('click', () => {
+                updateMetricsContent('price');
+                btnPrezzi.classList.add('active');
+                btnOccupazione.classList.remove('active');
+            });
+
+            btnOccupazione.addEventListener('click', () => {
+                updateMetricsContent('occupancy');
+                btnOccupazione.classList.add('active');
+                btnPrezzi.classList.remove('active');
+            });
+
+            updateMetricsContent('price');
+
+            renderSeasonalityChart();
+            renderOriginChart();
+            renderSupplyMixChart();
+            renderMotivationChart();
+            renderChannelChart();
+
+            const navLinks = document.querySelectorAll('nav a[href^="#"]');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+                    if (targetElement) {
+                        targetElement.scrollIntoView({ behavior: 'smooth' });
+                        navLinks.forEach(l => l.classList.remove('active'));
+                        this.classList.add('active');
+                    }
+                });
+            });
+
+            const mobileNav = document.getElementById('mobile-nav');
+            mobileNav.addEventListener('change', function() {
+                const targetId = this.value;
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    targetElement.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+            
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.4 
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const id = entry.target.getAttribute('id');
+                        const activeLink = document.querySelector(`nav a[href="#${id}"]`);
+                        
+                        document.querySelectorAll('nav a.active').forEach(link => link.classList.remove('active'));
+                        if (activeLink) {
+                            activeLink.classList.add('active');
+                        }
+                        
+                        const mobileNavSelect = document.getElementById('mobile-nav');
+                        if (mobileNavSelect) {
+                            mobileNavSelect.value = `#${id}`;
+                        }
+                    }
+                });
+            }, observerOptions);
+            
+            document.querySelectorAll('section[id]').forEach(section => {
+                observer.observe(section);
+            });
+
+        });
+    </script>
+</body>
+</html>
